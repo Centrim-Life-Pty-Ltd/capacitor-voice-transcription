@@ -1,1 +1,115 @@
-# capacitor-voice-transcription
+# capacitor-speech-plus
+
+Speech-to-text for Capacitor (iOS + Android) with one shared formatter, so the output matches on both platforms.
+
+- Live partial results while the user speaks.
+- Spoken symbols: "question mark" → `?`, "comma" → `,`, "full stop" → `.`, "new line" → newline, "at sign" → `@`, and more.
+- Sentence capitalization and the pronoun "I", applied the same way on both platforms.
+- Bundled mic button (`<speech-plus-mic>`) that opens a recording sheet: animated, live transcript, timer, tap to stop. No extra CSS or assets needed.
+- Capacitor 5 through 9.
+
+## Install
+
+```bash
+npm install capacitor-speech-plus
+npx cap sync
+npx capacitor-speech-plus-setup            # iOS: adds the two usage strings to Info.plist (run once)
+```
+
+`npx capacitor-speech-plus-setup <path/to/Info.plist>` if your plist is not at `ios/App/App/Info.plist`.
+
+Android permissions (`RECORD_AUDIO`, package-visibility query) merge into your app manifest automatically.
+
+## Use
+
+```ts
+import { SpeechPlus } from 'capacitor-speech-plus';
+
+const { microphone, speechRecognition } = await SpeechPlus.requestPermissions();
+if (microphone !== 'granted' || speechRecognition !== 'granted') return;
+
+const partial = await SpeechPlus.addListener('partialResult', (e) => console.log(e.text));
+const final = await SpeechPlus.addListener('finalResult', (e) => console.log(e.text, e.raw));
+const err = await SpeechPlus.addListener('error', (e) => console.warn(e.message));
+
+await SpeechPlus.start({ language: 'en-US', partialResults: true, format: true });
+// ...
+await SpeechPlus.stop();
+await partial.remove(); await final.remove(); await err.remove();
+```
+
+## Animated mic component
+
+Register once at startup, then use the tag anywhere:
+
+```ts
+import { defineSpeechMic } from 'capacitor-speech-plus';
+defineSpeechMic();
+```
+
+```html
+<speech-plus-mic language="en-US" (transcript)="onText($event)" (speecherror)="onError($event)"></speech-plus-mic>
+```
+
+Angular: add `CUSTOM_ELEMENTS_SCHEMA` to the component's `schemas`. Other frameworks need no setup.
+
+Behavior:
+- Tap the mic: a recording sheet opens over the screen and listening starts.
+- Tap the recording in the sheet: listening stops and the sheet closes.
+- The screen stays on while recording.
+- Screen off, home button, or app closed: recording stops automatically and `speecherror` fires.
+- `speechstart` fires before the engine starts. Snapshot the existing input there.
+- `speechend` fires when the sheet is dismissed, with the full text. Append it to the snapshot. Do not write `transcript` live into the input, so earlier input is kept.
+
+| Attribute | Default | Effect |
+|---|---|---|
+| `language` | device locale | BCP-47 locale, e.g. `en-US` |
+| `format` | on | `format="false"` returns raw engine text |
+
+| Event | `detail` | When |
+|---|---|---|
+| `transcript` | `{ text, raw, final }` | Each partial or final result |
+| `speechstart` | — | Just before listening starts |
+| `speechend` | `{ text, raw, final }` | Listening stopped by the user |
+| `speecherror` | `{ message }` | Permission denied, unavailable, background stop, or engine error |
+
+Styling: set CSS custom properties on the element, e.g. `speech-plus-mic { --speech-mic-color: #0f766e; --speech-mic-active: #ea580c; --speech-mic-size: 88px; }`. Respects `prefers-reduced-motion`.
+
+Formatting alone, without the plugin:
+
+```ts
+import { formatSpeech } from 'capacitor-speech-plus';
+formatSpeech('hello comma how are you question mark'); // "Hello, how are you?"
+```
+
+## Spoken commands
+
+| Say | Output |
+|---|---|
+| question mark | `?` |
+| exclamation mark / point | `!` |
+| full stop | `.` |
+| comma / semicolon / colon | `,` `;` `:` |
+| new line / new paragraph | line break / blank line |
+| open quote / close quote | `“` / `”` |
+| open parenthesis / close parenthesis | `(` / `)` |
+| open bracket / close bracket | `[` / `]` |
+| at sign / hash sign / dollar sign / percent sign | `@` `#` `$` `%` |
+| ampersand / plus sign / equals sign / asterisk / underscore | `&` `+` `=` `*` `_` |
+| dash / hyphen / slash | `-` / `-` / `/` |
+
+## Limits
+
+- Android's recognizer does not add punctuation. Use spoken commands ("full stop") to end sentences there.
+- iOS punctuation is off by default so both platforms get the same input. Formatting is done in JavaScript.
+- Recognition accuracy still differs by engine and OS. Use a cloud speech service if you need identical recognition.
+- Android's recognizer needs a system speech service on the device. Check `available()`.
+- Permissions are requested with `requestPermissions()`. On the web, the plugin is not implemented.
+
+## Development
+
+```bash
+npm install
+npm test
+npm pack
+```

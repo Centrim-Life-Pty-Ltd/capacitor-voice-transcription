@@ -1,0 +1,42 @@
+ext {
+    // Host app variables.gradle values are used when present (Capacitor 5-9 apps define these).
+}
+
+def safeExtGet(prop, fallback) {
+    rootProject.ext.has(prop) ? rootProject.ext.get(prop) : fallback
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace "com.capacitorspeechplus"
+    compileSdk safeExtGet("compileSdkVersion", 35)
+
+    defaultConfig {
+        minSdk safeExtGet("minSdkVersion", 22)
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    // Plugin.getActivity() is typed AppCompatActivity, so the compiler needs appcompat.
+    implementation "androidx.appcompat:appcompat:${safeExtGet("androidxAppCompatVersion", "1.7.0")}"
+}

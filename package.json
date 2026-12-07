@@ -1,0 +1,55 @@
+{
+  "name": "capacitor-speech-plus",
+  "version": "0.2.2",
+  "description": "Capacitor speech recognition with shared formatting (spoken symbols, sentence capitalization) and a bundled animated mic component. Same output on iOS and Android. Capacitor 5-9.",
+  "main": "dist/cjs/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/index.d.ts",
+  "unpkg": "dist/plugin.js",
+  "files": [
+    "android/src/main/",
+    "android/build.gradle",
+    "ios/Sources/",
+    "dist/",
+    "bin/",
+    "Package.swift",
+    "CapacitorSpeechPlus.podspec",
+    "README.md"
+  ],
+  "bin": {
+    "capacitor-speech-plus-setup": "bin/setup-ios.js"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json",
+    "test": "npm run build && node --test test/format.test.cjs",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "capacitor",
+    "capacitor-plugin",
+    "speech",
+    "speech-recognition",
+    "voice",
+    "ios",
+    "android"
+  ],
+  "license": "MIT",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    },
+    "android": {
+      "src": "android"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=5.0.0 <10.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/core": "^9.0.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
