@@ -1,0 +1,57 @@
+export type SpeechMicState = 'idle' | 'starting' | 'listening' | 'stopping' | 'error';
+export interface SpeechTranscriptDetail {
+    /** Accumulated text. Formatted unless the element has format="false". */
+    text: string;
+    /** Accumulated raw engine text. */
+    raw: string;
+    /** True when the latest engine segment is final. */
+    final: boolean;
+}
+export interface SpeechErrorDetail {
+    message: string;
+}
+/**
+ * <speech-plus-mic> — tap the mic to open a recording sheet over the screen.
+ * The sheet shows an animated recording state, timer and live transcript.
+ * Tapping the recording stops it and closes the sheet.
+ * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
+ *
+ * Attributes: language (BCP-47, default device locale), format ("false" to disable formatting).
+ * Events (bubbling, composed): transcript, speechstart, speechend, speecherror.
+ */
+export declare class SpeechMicElement extends HTMLElement {
+    private button;
+    private state;
+    private sheet?;
+    private finalSegments;
+    private currentPartial;
+    private handles;
+    private listenersAttached?;
+    private awaitingFinal?;
+    private tickId?;
+    private startedAt;
+    constructor();
+    disconnectedCallback(): void;
+    /** Opens the recording sheet, requests permissions, then starts listening. */
+    start(): Promise<void>;
+    /**
+     * Stops listening and closes the sheet. Dispatches speechend with the full text once the
+     * engine's final result arrives (or after 1.5 s, using the partial text).
+     */
+    stop(): Promise<void>;
+    private isActive;
+    private shouldFormat;
+    private current;
+    private attachListeners;
+    private removeHandles;
+    private onSegment;
+    private onNativeError;
+    private fail;
+    private setState;
+    private openSheet;
+    private detachSheet;
+    private startTimer;
+    private stopTimer;
+}
+/** Registers <speech-plus-mic>. Call once at app startup. Safe to call more than once. */
+export declare function defineSpeechMic(tagName?: string): void;
