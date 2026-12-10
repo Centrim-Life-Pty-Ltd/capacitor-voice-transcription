@@ -10,16 +10,17 @@ export interface SpeechTranscriptDetail {
 export interface SpeechErrorDetail {
     message: string;
 }
+declare const BaseElement: typeof HTMLElement;
 /**
  * <speech-plus-mic> — tap the mic to open a recording sheet over the screen.
  * The sheet shows an animated recording state, timer and live transcript.
  * Tapping the recording stops it and closes the sheet.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
- * Attributes: language (BCP-47, default device locale), format ("false" to disable formatting).
+ * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
  * Events (bubbling, composed): transcript, speechstart, speechend, speecherror.
  */
-export declare class SpeechMicElement extends HTMLElement {
+export declare class SpeechMicElement extends BaseElement {
     private button;
     private state;
     private sheet?;
@@ -27,6 +28,7 @@ export declare class SpeechMicElement extends HTMLElement {
     private currentPartial;
     private handles;
     private listenersAttached?;
+    private listenerGen;
     private awaitingFinal?;
     private tickId?;
     private startedAt;
@@ -36,7 +38,7 @@ export declare class SpeechMicElement extends HTMLElement {
     start(): Promise<void>;
     /**
      * Stops listening and closes the sheet. Dispatches speechend with the full text once the
-     * engine's final result arrives (or after 1.5 s, using the partial text).
+     * engine's final result arrives (or after 1 s, using the partial text).
      */
     stop(): Promise<void>;
     private isActive;
@@ -55,3 +57,4 @@ export declare class SpeechMicElement extends HTMLElement {
 }
 /** Registers <speech-plus-mic>. Call once at app startup. Safe to call more than once. */
 export declare function defineSpeechMic(tagName?: string): void;
+export {};

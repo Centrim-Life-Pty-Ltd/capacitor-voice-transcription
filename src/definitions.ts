@@ -12,6 +12,11 @@ export interface StartOptions {
   language?: string;
   /** Emit 'partialResult' events while the user speaks. Default: true. */
   partialResults?: boolean;
+  /**
+   * Keep audio on the device. Rejects start() if the language has no on-device model.
+   * Default: false, so the OS may send audio to Apple or Google servers.
+   */
+  onDevice?: boolean;
   /** Apply spoken-symbol and capitalization formatting. Default: true. */
   format?: boolean;
 }

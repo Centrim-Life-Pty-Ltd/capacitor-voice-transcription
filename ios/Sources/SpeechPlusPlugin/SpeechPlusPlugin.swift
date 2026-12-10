@@ -23,6 +23,9 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
     private var currentId: UUID?
     private var listening = false
     private var partialResults = true
+    private var onDevice = false
+    // Last partial text; flushed as a final result if the task ends with an error, so no spoken words are lost.
+    private var lastPartial = ""
 
     @objc func available(_ call: CAPPluginCall) {
         let ok = SFSpeechRecognizer()?.isAvailable ?? false
@@ -47,32 +50,51 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Microphone and speech permissions are required. Call requestPermissions first.")
             return
         }
-        let locale = call.getString("language").map { Locale(identifier: $0) } ?? Locale.current
-        guard let rec = SFSpeechRecognizer(locale: locale), rec.isAvailable else {
-            call.reject("Speech recognizer not available for locale \(locale.identifier)")
-            return
+        // Recognizer state is only touched on the main queue (results arrive there too); Capacitor calls on a background queue.
+        DispatchQueue.main.async { [self] in
+            if let tag = call.getString("language"), tag.count > 35 {
+                call.reject("Invalid language tag.")
+                return
+            }
+            let locale = call.getString("language").map { Locale(identifier: $0) } ?? Locale.current
+            guard let rec = SFSpeechRecognizer(locale: locale), rec.isAvailable else {
+                call.reject("Speech recognizer not available for locale \(locale.identifier)")
+                return
+            }
+            let wantsOnDevice = call.getBool("onDevice") ?? false
+            if wantsOnDevice && !rec.supportsOnDeviceRecognition {
+                call.reject("On-device recognition is not supported for locale \(locale.identifier).")
+                return
+            }
+            stop()
+            recognizer = rec
+            onDevice = wantsOnDevice
+            partialResults = call.getBool("partialResults") ?? true
+            listening = true
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.record, mode: .measurement, options: .duckOthers)
+                try session.setActive(true, options: .notifyOthersOnDeactivation)
+                try startRecognition()
+            } catch {
+                listening = false
+                request?.endAudio()
+                task?.cancel()
+                currentId = nil
+                teardownAudio()
+                call.reject("Could not start recognition: \(error.localizedDescription)")
+                return
+            }
+            setScreenAwake(true) // keep the screen on while recording
+            call.resolve()
         }
-        stop()
-        recognizer = rec
-        partialResults = call.getBool("partialResults") ?? true
-        listening = true
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
-            try startRecognition()
-        } catch {
-            listening = false
-            call.reject("Could not start recognition: \(error.localizedDescription)")
-            return
-        }
-        setScreenAwake(true) // keep the screen on while recording
-        call.resolve()
     }
 
     @objc func stop(_ call: CAPPluginCall) {
-        stop()
-        call.resolve()
+        DispatchQueue.main.async {
+            self.stop()
+            call.resolve()
+        }
     }
 
     // MARK: - Recognition
@@ -84,13 +106,20 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
 
         let req = SFSpeechAudioBufferRecognitionRequest()
         req.shouldReportPartialResults = partialResults
+        req.requiresOnDeviceRecognition = onDevice
         let id = UUID()
         currentId = id
         request = req
+        lastPartial = ""
 
         let input = audioEngine.inputNode
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
+        let format = input.outputFormat(forBus: 0)
+        // A zero sample rate means no usable input; installTap would raise an uncatchable exception.
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+            throw NSError(domain: "SpeechPlus", code: 1, userInfo: [NSLocalizedDescriptionKey: "No audio input available."])
+        }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             req.append(buffer)
         }
         if !audioEngine.isRunning {
@@ -108,6 +137,7 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
 
         if let result = result {
             let text = result.bestTranscription.formattedString
+            lastPartial = result.isFinal ? "" : text
             notifyListeners(result.isFinal ? "finalResult" : "partialResult", data: ["text": text])
             if result.isFinal {
                 if listening {
@@ -122,6 +152,10 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         guard let error = error else { return }
+        if !lastPartial.isEmpty {
+            notifyListeners("finalResult", data: ["text": lastPartial])
+            lastPartial = ""
+        }
         // Code 1110 = no speech detected. Keep listening during continuous dictation.
         let noSpeech = (error as NSError).code == 1110
         if listening && noSpeech {
@@ -174,6 +208,10 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
                            name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(appWillTerminate),
                            name: UIApplication.willTerminateNotification, object: nil)
+        center.addObserver(self, selector: #selector(audioInterrupted(_:)),
+                           name: AVAudioSession.interruptionNotification, object: nil)
+        center.addObserver(self, selector: #selector(audioServicesReset),
+                           name: AVAudioSession.mediaServicesWereResetNotification, object: nil)
     }
 
     deinit {
@@ -182,6 +220,17 @@ public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc private func appDidEnterBackground() {
         abortForBackground("Recording stopped because the app went to the background.")
+    }
+
+    // Phone call, Siri, alarm: the system takes the mic. Stop cleanly instead of recording silence.
+    @objc private func audioInterrupted(_ note: Notification) {
+        guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+              AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
+        DispatchQueue.main.async { self.abortForBackground("Recording stopped because another app or call took the microphone.") }
+    }
+
+    @objc private func audioServicesReset() {
+        DispatchQueue.main.async { self.abortForBackground("Recording stopped because audio services were reset.") }
     }
 
     @objc private func appWillTerminate() {

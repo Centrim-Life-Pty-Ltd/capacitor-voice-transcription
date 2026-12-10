@@ -26,6 +26,10 @@ if (!fs.existsSync(target)) {
   fail(`Info.plist not found at ${target}. Pass the path: capacitor-speech-plus-setup <path>`);
 }
 
+if (!fs.statSync(target).isFile()) {
+  fail(`${target} is not a regular file. Nothing changed.`);
+}
+
 let xml = fs.readFileSync(target, 'utf8');
 if (!xml.includes('<plist')) {
   fail(`${target} does not look like a plist (no <plist> element). Nothing changed.`);
@@ -48,6 +52,10 @@ const entries = missing
   .join('');
 
 xml = xml.slice(0, close) + entries + xml.slice(close);
-fs.writeFileSync(target, xml);
+// Write to a temp file, then rename, so a crash cannot leave a half-written Info.plist.
+const real = fs.realpathSync(target);
+const tmp = `${real}.tmp-${process.pid}`;
+fs.writeFileSync(tmp, xml, { mode: fs.statSync(real).mode });
+fs.renameSync(tmp, real);
 console.log(`Added to ${target}: ${missing.join(', ')}`);
 console.log('Edit the strings in Xcode if you want App Store wording.');

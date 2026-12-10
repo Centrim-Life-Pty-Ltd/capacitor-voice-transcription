@@ -3,6 +3,8 @@ package com.capacitorspeechplus;
 import android.Manifest;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -17,6 +19,7 @@ import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 @CapacitorPlugin(
     name = "SpeechPlus",
@@ -26,9 +29,18 @@ import java.util.Locale;
 )
 public class SpeechPlusPlugin extends Plugin {
 
+    // Same rule as src/language.ts: only a plain BCP-47 tag reaches the recognition intent.
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("^[A-Za-z]{2,3}([-_][A-Za-z0-9]{2,8}){0,3}$");
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    // Set when recording was cut short in the background; delivered on resume, when the WebView can receive it.
+    private String pendingMessage;
+    // Last partial text of the current utterance. If the engine ends it with an error instead of a result, it is flushed so no words are lost.
+    private String lastPartial = "";
     private SpeechRecognizer recognizer;
-    private boolean listening = false;
+    private volatile boolean listening = false;
     private boolean partialResults = true;
+    private boolean onDevice = false;
     private String language = Locale.getDefault().toLanguageTag();
 
     @PluginMethod
@@ -67,22 +79,37 @@ public class SpeechPlusPlugin extends Plugin {
             call.reject("No speech recognition service on this device.");
             return;
         }
-        language = call.getString("language", language);
-        partialResults = call.getBoolean("partialResults", true);
-        listening = true;
+        String requested = call.getString("language", language);
+        if (requested == null || requested.length() > 35 || !LANGUAGE_TAG.matcher(requested).matches()) {
+            call.reject("Invalid language tag.");
+            return;
+        }
         if (getActivity() == null) {
             call.reject("No activity to run speech recognition.");
             return;
         }
+        language = requested;
+        pendingMessage = null;
+        partialResults = call.getBoolean("partialResults", true);
+        onDevice = call.getBoolean("onDevice", false);
+        listening = true;
         // SpeechRecognizer must be created and driven on the main thread.
         getActivity().runOnUiThread(() -> {
-            if (recognizer == null) {
-                recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
-                recognizer.setRecognitionListener(listener);
+            try {
+                if (recognizer == null) {
+                    recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+                    recognizer.setRecognitionListener(listener);
+                } else {
+                    recognizer.cancel(); // drop any session still running so a restart is not "busy"
+                }
+                setKeepScreenOn(true);
+                startListeningNow();
+                call.resolve();
+            } catch (RuntimeException e) {
+                listening = false;
+                finish();
+                call.reject("Could not start recognition.");
             }
-            setKeepScreenOn(true);
-            startListeningNow();
-            call.resolve();
         });
     }
 
@@ -114,11 +141,17 @@ public class SpeechPlusPlugin extends Plugin {
         listening = false;
         if (wasListening && recognizer != null) recognizer.cancel();
         finish();
-        if (wasListening && message != null) {
-            JSObject err = new JSObject();
-            err.put("message", message);
-            notifyListeners("error", err);
-        }
+        if (wasListening && message != null) pendingMessage = message;
+    }
+
+    @Override
+    protected void handleOnResume() {
+        String message = pendingMessage;
+        pendingMessage = null;
+        if (message == null) return;
+        JSObject err = new JSObject();
+        err.put("message", message);
+        notifyListeners("error", err);
     }
 
     private void setKeepScreenOn(boolean on) {
@@ -133,15 +166,22 @@ public class SpeechPlusPlugin extends Plugin {
     }
 
     private void startListeningNow() {
+        if (recognizer == null) return; // torn down (background/destroy) while a callback was in flight
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language);
         intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partialResults);
+        // Short words and single digits ("one", "two") are often cut off by a short silence window; kept short so results still arrive quickly.
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L);
+        intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
+        // Prefers offline recognition; Android cannot guarantee it if no offline model is installed.
+        if (onDevice) intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true);
         intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
         recognizer.startListening(intent);
     }
 
     private void finish() {
+        mainHandler.removeCallbacksAndMessages(null);
         setKeepScreenOn(false);
         if (recognizer != null) {
             recognizer.destroy();
@@ -149,14 +189,25 @@ public class SpeechPlusPlugin extends Plugin {
         }
     }
 
-    private void emitText(String event, Bundle bundle) {
+    private boolean emitText(String event, Bundle bundle) {
         ArrayList<String> matches = bundle == null
             ? null
             : bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (matches == null || matches.isEmpty()) return;
+        if (matches == null || matches.isEmpty() || matches.get(0) == null || matches.get(0).isEmpty()) return false;
         JSObject data = new JSObject();
         data.put("text", matches.get(0));
         notifyListeners(event, data);
+        if ("partialResult".equals(event)) lastPartial = matches.get(0);
+        return true;
+    }
+
+    // Turns the unfinished partial into a final result, so words heard before an engine error are kept.
+    private void flushPartial() {
+        if (lastPartial.isEmpty()) return;
+        JSObject data = new JSObject();
+        data.put("text", lastPartial);
+        lastPartial = "";
+        notifyListeners("finalResult", data);
     }
 
     private final RecognitionListener listener = new RecognitionListener() {
@@ -174,7 +225,8 @@ public class SpeechPlusPlugin extends Plugin {
 
         @Override
         public void onResults(Bundle results) {
-            emitText("finalResult", results);
+            if (emitText("finalResult", results)) lastPartial = "";
+            else flushPartial();
             // Continuous dictation: start the next utterance while still listening.
             if (listening) {
                 startListeningNow();
@@ -185,8 +237,15 @@ public class SpeechPlusPlugin extends Plugin {
 
         @Override
         public void onError(int error) {
+            flushPartial();
             boolean quiet = error == SpeechRecognizer.ERROR_NO_MATCH
                 || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
+            if (listening && error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && recognizer != null) {
+                // Restarting right after a result can hit a still-busy engine: reset it and retry once it is free.
+                recognizer.cancel();
+                mainHandler.postDelayed(() -> { if (listening) startListeningNow(); }, 250);
+                return;
+            }
             if (listening && quiet) {
                 startListeningNow();
                 return;

@@ -1,6 +1,6 @@
 "use strict";
 // Styles live inside each shadow root, so host apps need no CSS.
-// Override the custom properties on <speech-plus-mic>, e.g. --speech-mic-active: #ea580c.
+// Override the custom properties on <speech-plus-mic>, e.g. --speech-mic-active: #0d9488.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SHEET_CSS = exports.INLINE_CSS = void 0;
 // Inline button shown in the page.
@@ -24,7 +24,7 @@ exports.INLINE_CSS = `
   -webkit-tap-highlight-color: transparent;
 }
 .open:active { filter: brightness(0.9); }
-.open:focus-visible { outline: 3px solid var(--speech-mic-color); outline-offset: 3px; }
+.open:focus, .open:focus-visible { outline: none; }
 .open svg { width: 60%; height: 60%; }
 `;
 // Recording sheet that opens over the whole screen while dictating.
@@ -37,52 +37,51 @@ exports.SHEET_CSS = `
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(15 23 42 / 0.55);
+  background: rgb(15 23 42 / 0.5);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   animation: speech-fade-in 0.2s ease-out both;
 }
-.backdrop[data-state="closing"] {
-  animation: speech-fade-out 0.25s ease-in both;
-}
+.backdrop[data-state="closing"] { animation: speech-fade-out 0.25s ease-in both; }
 .sheet {
   box-sizing: border-box;
   width: 100%;
   max-width: 520px;
-  padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  max-height: 80vh;
+  max-height: 80dvh;
+  padding: 12px 24px calc(24px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   background: var(--speech-mic-surface, #ffffff);
-  color: var(--speech-mic-text, #1f2937);
-  border-radius: 24px 24px 0 0;
+  color: var(--speech-mic-text, #111c3a);
+  border-radius: 28px 28px 0 0;
   animation: speech-slide-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.backdrop[data-state="closing"] .sheet {
-  animation: speech-slide-down 0.25s ease-in both;
-}
-.grab {
-  width: 40px;
-  height: 4px;
-  border-radius: 2px;
-  background: #d1d5db;
-}
-.title {
-  margin: 12px 0 0;
-  font-size: 16px;
-  font-weight: 600;
-}
+.backdrop[data-state="closing"] .sheet { animation: speech-slide-down 0.25s ease-in both; }
+.grab { flex: none; width: 40px; height: 4px; border-radius: 2px; background: #d1d5db; }
+.title { flex: none; margin: 8px 0 0; font-size: 24px; font-weight: 700; }
+
+/* Blue mic button with a soft light-blue halo. */
 .mic-wrap {
+  flex: none;
   position: relative;
-  width: var(--speech-mic-size, 96px);
-  height: var(--speech-mic-size, 96px);
-  margin: 28px 0 24px;
+  width: var(--speech-mic-size, 104px);
+  height: var(--speech-mic-size, 104px);
+  margin: 22px 0 14px;
+}
+.mic-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  border-radius: 50%;
+  background: rgb(13 110 253 / 0.12);
 }
 .ring {
   position: absolute;
-  inset: 0;
+  inset: -22%;
   border-radius: 50%;
-  border: 2px solid var(--speech-mic-active, #dc2626);
+  border: 2px solid var(--speech-mic-active, #0d6efd);
   opacity: 0;
   pointer-events: none;
 }
@@ -97,107 +96,87 @@ exports.SHEET_CSS = `
   padding: 0;
   display: grid;
   place-items: center;
-  background: var(--speech-mic-active, #dc2626);
+  background: var(--speech-mic-active, #0d6efd);
   color: #fff;
   cursor: pointer;
-  box-shadow: 0 8px 24px rgb(220 38 38 / 0.35);
   -webkit-tap-highlight-color: transparent;
 }
-.rec:focus-visible { outline: 3px solid var(--speech-mic-active, #dc2626); outline-offset: 4px; }
+.rec:focus, .rec:focus-visible { outline: none; }
 .rec svg { width: 44%; height: 44%; }
 
-.backdrop[data-state="starting"] .rec {
-  opacity: 0.6;
-  animation: speech-breathe 0.9s ease-in-out infinite;
-}
-.backdrop[data-state="listening"] .rec {
-  animation: speech-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.backdrop[data-state="listening"] .ring {
-  animation: speech-ring 1.6s ease-out infinite;
-}
-.backdrop[data-state="closing"] .rec {
-  animation: speech-pop-out 0.25s ease-in forwards;
-}
-.backdrop[data-state="closing"] .ring {
-  animation: speech-ring-out 0.25s ease-out forwards;
-}
+.backdrop[data-state="starting"] .rec { opacity: 0.6; animation: speech-breathe 0.9s ease-in-out infinite; }
+.backdrop[data-state="listening"] .rec { animation: speech-pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.backdrop[data-state="listening"] .ring { animation: speech-ring 1.8s ease-out infinite; }
+.backdrop[data-state="closing"] .rec { animation: speech-pop-out 0.25s ease-in forwards; }
+.backdrop[data-state="closing"] .ring { display: none; } /* no ring border while the sheet closes */
 
-.wave {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-}
+/* Nine bars: short at the edges, tall in the middle (--h = rest height, --o = opacity). */
+.wave { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; }
 .wave span {
   width: 5px;
   height: 100%;
   border-radius: 3px;
-  background: var(--speech-mic-active, #dc2626);
-  transform: scaleY(0.3);
+  background: var(--speech-mic-active, #0d6efd);
+  transform: scaleY(var(--h));
+  opacity: var(--o);
 }
-.backdrop[data-state="listening"] .wave span {
-  animation: speech-bar 1s ease-in-out infinite;
-}
-.wave span:nth-child(2) { animation-delay: 0.15s !important; }
-.wave span:nth-child(3) { animation-delay: 0.3s !important; }
-.wave span:nth-child(4) { animation-delay: 0.45s !important; }
-.wave span:nth-child(5) { animation-delay: 0.6s !important; }
+.wave span:nth-child(1), .wave span:nth-child(9) { --h: 0.2; --o: 0.35; }
+.wave span:nth-child(2), .wave span:nth-child(8) { --h: 0.45; --o: 0.5; }
+.wave span:nth-child(3), .wave span:nth-child(7) { --h: 0.3; --o: 0.8; }
+.wave span:nth-child(4), .wave span:nth-child(6) { --h: 0.7; --o: 1; }
+.wave span:nth-child(5) { --h: 1; --o: 1; }
+.backdrop[data-state="listening"] .wave span { animation: speech-bar 1s ease-in-out infinite; }
+.wave span:nth-child(2n) { animation-delay: 0.15s !important; }
+.wave span:nth-child(3n) { animation-delay: 0.3s !important; }
+.wave span:nth-child(5n) { animation-delay: 0.45s !important; }
 
+/* Timer pill with a red recording dot. */
 .meta {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
-  color: var(--speech-mic-muted, #6b7280);
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #f1f3f7;
+  font-size: 18px;
+  color: var(--speech-mic-text, #111c3a);
   font-variant-numeric: tabular-nums;
 }
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--speech-mic-active, #dc2626);
-  opacity: 0;
-}
-.backdrop[data-state="listening"] .dot {
-  opacity: 1;
-  animation: speech-blink 1s steps(2, start) infinite;
-}
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; opacity: 0; }
+.backdrop[data-state="listening"] .dot { opacity: 1; animation: speech-blink 1s steps(2, start) infinite; }
+
 .transcript {
   margin: 0;
   width: 100%;
-  min-height: 3.2em;
+  min-height: 2.8em;
+  flex: 1 1 auto; /* leftover height of the 80% sheet; scrolls inside it */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   text-align: center;
-  font-size: 18px;
+  font-size: 20px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.transcript:empty::before {
-  content: "Speak now";
-  color: #9ca3af;
-}
-.hint {
-  margin: 0;
-  font-size: 13px;
-  color: #9ca3af;
-}
+.transcript:empty::before { content: "Speak now"; color: var(--speech-mic-muted, #6b7280); }
+.hint { flex: none; margin: 0; font-size: 15px; color: #9ca3af; }
 
 @keyframes speech-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes speech-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes speech-slide-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes speech-slide-down { from { transform: none; } to { transform: translateY(100%); } }
 @keyframes speech-ring {
-  0% { transform: scale(1); opacity: 0.6; }
-  100% { transform: scale(1.45); opacity: 0; }
+  0% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.35); opacity: 0; }
 }
 @keyframes speech-ring-out {
-  from { transform: scale(1.2); opacity: 0.4; }
-  to { transform: scale(1.5); opacity: 0; }
+  from { transform: scale(1.15); opacity: 0.3; }
+  to { transform: scale(1.35); opacity: 0; }
 }
 @keyframes speech-pop { from { transform: scale(0.8); } to { transform: scale(1); } }
 @keyframes speech-pop-out { from { transform: scale(1); } to { transform: scale(0.9); } }
 @keyframes speech-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.93); } }
-@keyframes speech-bar { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+@keyframes speech-bar { 0%, 100% { transform: scaleY(var(--h)); } 50% { transform: scaleY(calc(var(--h) * 0.45 + 0.1)); } }
 @keyframes speech-blink { to { opacity: 0.2; } }
 
 @media (prefers-reduced-motion: reduce) {

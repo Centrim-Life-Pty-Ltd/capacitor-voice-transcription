@@ -30,6 +30,8 @@ interface Sheet {
   transcript: HTMLParagraphElement;
   /** Ionic modal the sheet opened over; its focus trap is suspended while the sheet is open. */
   overlay?: HTMLElement;
+  /** Keeps keyboard focus inside the modal sheet. */
+  trapFocus: (e: FocusEvent) => void;
 }
 
 // Stroke-based mic: capsule, cradle arc, stem and base. Reads clearly at small button sizes.
@@ -46,7 +48,36 @@ const TITLE: Record<'starting' | 'listening', string> = {
   listening: 'Listening',
 };
 
+const CSS_VARS = [
+  '--speech-mic-active',
+  '--speech-mic-color',
+  '--speech-mic-inline-size',
+  '--speech-mic-muted',
+  '--speech-mic-size',
+  '--speech-mic-surface',
+  '--speech-mic-text',
+];
+
+// Constructable stylesheets satisfy a strict CSP (no 'unsafe-inline' style-src); <style> is the fallback.
+function applyCss(root: ShadowRoot, css: string): void {
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    root.adoptedStyleSheets = [sheet];
+  } catch {
+    const el = document.createElement('style');
+    el.textContent = css;
+    root.prepend(el);
+  }
+}
+
+// Caps one session's text so endless dictation cannot grow memory without bound.
+const MAX_RAW_CHARS = 100_000;
+
 const pad = (n: number) => String(n).padStart(2, '0');
+
+// Lets the package root load in Node/SSR, where HTMLElement does not exist.
+const BaseElement = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as typeof HTMLElement;
 
 /**
  * <speech-plus-mic> — tap the mic to open a recording sheet over the screen.
@@ -54,10 +85,10 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * Tapping the recording stops it and closes the sheet.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
- * Attributes: language (BCP-47, default device locale), format ("false" to disable formatting).
+ * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
  * Events (bubbling, composed): transcript, speechstart, speechend, speecherror.
  */
-export class SpeechMicElement extends HTMLElement {
+export class SpeechMicElement extends BaseElement {
   private button!: HTMLButtonElement;
 
   private state: SpeechMicState = 'idle';
@@ -66,6 +97,7 @@ export class SpeechMicElement extends HTMLElement {
   private currentPartial = '';
   private handles: ListenerHandle[] = [];
   private listenersAttached?: Promise<void>;
+  private listenerGen = 0;
   private awaitingFinal?: () => void;
   private tickId?: number;
   private startedAt = 0;
@@ -74,8 +106,8 @@ export class SpeechMicElement extends HTMLElement {
     super();
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
-      <style>${INLINE_CSS}</style>
       <button type="button" class="open" part="button" aria-label="Start voice input">${MIC_ICON}</button>`;
+    applyCss(root, INLINE_CSS);
     this.button = root.querySelector('.open') as HTMLButtonElement;
     this.button.addEventListener('click', () => {
       void this.start();
@@ -92,7 +124,7 @@ export class SpeechMicElement extends HTMLElement {
 
   /** Opens the recording sheet, requests permissions, then starts listening. */
   async start(): Promise<void> {
-    if (this.isActive()) return;
+    if (this.isActive() || this.state === 'stopping') return;
     this.setState('starting');
     this.openSheet();
     try {
@@ -116,8 +148,14 @@ export class SpeechMicElement extends HTMLElement {
       await SpeechPlus.start({
         language: this.getAttribute('language') ?? navigator.language ?? 'en-US',
         partialResults: true,
+        onDevice: this.hasAttribute('on-device'),
         format: false,
       });
+      if (this.state !== 'starting') {
+        // Cancelled while the native start was pending.
+        void SpeechPlus.stop().catch(() => undefined);
+        return;
+      }
       this.setState('listening');
       this.startTimer();
     } catch (err) {
@@ -127,16 +165,16 @@ export class SpeechMicElement extends HTMLElement {
 
   /**
    * Stops listening and closes the sheet. Dispatches speechend with the full text once the
-   * engine's final result arrives (or after 1.5 s, using the partial text).
+   * engine's final result arrives (or after 1 s, using the partial text).
    */
   async stop(): Promise<void> {
     if (!this.isActive()) return;
-    this.setState('idle');
+    this.setState('stopping');
     this.stopTimer();
     this.detachSheet(false);
     const finalOrTimeout = new Promise<void>((resolve) => {
       this.awaitingFinal = resolve;
-      window.setTimeout(resolve, 1500);
+      window.setTimeout(resolve, 1000);
     });
     try {
       await SpeechPlus.stop();
@@ -145,6 +183,8 @@ export class SpeechMicElement extends HTMLElement {
     }
     await finalOrTimeout;
     this.awaitingFinal = undefined;
+    // Skip if the element was disconnected or restarted meanwhile.
+    if (this.state === 'stopping') this.setState('idle');
     this.dispatchEvent(
       new CustomEvent<SpeechTranscriptDetail>('speechend', {
         detail: { ...this.current(), final: true },
@@ -168,12 +208,18 @@ export class SpeechMicElement extends HTMLElement {
   }
 
   private attachListeners(): Promise<void> {
+    const gen = this.listenerGen;
     this.listenersAttached ??= Promise.all([
       SpeechPlus.addListener('partialResult', (e) => this.onSegment(e.raw, false)),
       SpeechPlus.addListener('finalResult', (e) => this.onSegment(e.raw, true)),
       SpeechPlus.addListener('error', (e) => this.onNativeError(e.message)),
     ]).then(
       (handles) => {
+        if (gen !== this.listenerGen) {
+          // Element disconnected while registering; drop the late handles.
+          void Promise.all(handles.map((h) => h.remove()));
+          return;
+        }
         this.handles = handles;
       },
       (err) => {
@@ -186,12 +232,15 @@ export class SpeechMicElement extends HTMLElement {
 
   private async removeHandles(): Promise<void> {
     const handles = this.handles;
+    this.listenerGen++;
     this.handles = [];
     this.listenersAttached = undefined;
     await Promise.all(handles.map((h) => h.remove()));
   }
 
   private onSegment(raw: string, final: boolean): void {
+    // Ignore results from other mics' sessions.
+    if (!this.isActive() && !this.awaitingFinal) return;
     if (final) {
       if (raw) this.finalSegments.push(raw);
       this.currentPartial = '';
@@ -200,7 +249,12 @@ export class SpeechMicElement extends HTMLElement {
     }
     if (final) this.awaitingFinal?.();
     const { text, raw: accumulated } = this.current();
-    if (this.sheet) this.sheet.transcript.textContent = text;
+    if (accumulated.length > MAX_RAW_CHARS && this.isActive()) void this.stop();
+    if (this.sheet) {
+      const t = this.sheet.transcript;
+      t.textContent = text;
+      t.scrollTop = t.scrollHeight; // keep the newest words in view
+    }
     this.dispatchEvent(
       new CustomEvent<SpeechTranscriptDetail>('transcript', {
         detail: { text, raw: accumulated, final },
@@ -211,7 +265,15 @@ export class SpeechMicElement extends HTMLElement {
   }
 
   private onNativeError(message: string): void {
-    if (this.isActive()) this.fail(message);
+    if (!this.isActive()) return;
+    // Screen off, minimise or a call ends the session: hand over what was heard so far before the error.
+    const { text, raw } = this.current();
+    if (raw) {
+      this.dispatchEvent(
+        new CustomEvent<SpeechTranscriptDetail>('speechend', { detail: { text, raw, final: true }, bubbles: true, composed: true }),
+      );
+    }
+    this.fail(message);
   }
 
   private fail(message: string): void {
@@ -239,7 +301,6 @@ export class SpeechMicElement extends HTMLElement {
     host.className = 'speech-plus-sheet';
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
-      <style>${SHEET_CSS}</style>
       <div class="backdrop" data-state="starting">
         <div class="sheet" role="dialog" aria-modal="true" aria-label="Voice recording">
           <span class="grab" aria-hidden="true"></span>
@@ -248,22 +309,33 @@ export class SpeechMicElement extends HTMLElement {
             <span class="ring"></span><span class="ring ring-2"></span>
             <button type="button" class="rec" aria-label="Stop recording">${MIC_ICON}</button>
           </div>
-          <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
-          <p class="transcript"></p>
-          <p class="hint">Tap the recording to stop</p>
+          <p class="transcript" tabindex="0" aria-label="Transcript"></p>
+          <p class="hint">Tap to stop</p>
         </div>
       </div>`;
+    applyCss(root, SHEET_CSS);
     const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
     const rec = q<HTMLButtonElement>('.rec');
     rec.addEventListener('click', () => {
       void this.stop();
     });
+    // The sheet lives on <body>, so it does not inherit the element's custom properties; copy them over.
+    const cs = getComputedStyle(this);
+    for (const name of CSS_VARS) {
+      const v = cs.getPropertyValue(name);
+      if (v) host.style.setProperty(name, v);
+    }
     document.body.appendChild(host);
     // Ionic modals move focus back into their own content when focus leaves them, which scrolls the page
     // to the top. Suspend that trap while the sheet is open; the sheet is outside the modal's DOM.
     const overlay = this.closest<HTMLElement>('ion-modal') ?? undefined;
     overlay?.classList.add('ion-disable-focus-trap');
+    const trapFocus = (e: FocusEvent) => {
+      if (e.target !== host) rec.focus({ preventScroll: true });
+    };
+    document.addEventListener('focusin', trapFocus);
     this.sheet = {
       host,
       backdrop: q<HTMLDivElement>('.backdrop'),
@@ -272,6 +344,7 @@ export class SpeechMicElement extends HTMLElement {
       timer: q<HTMLSpanElement>('.timer'),
       transcript: q<HTMLParagraphElement>('.transcript'),
       overlay,
+      trapFocus,
     };
     rec.focus({ preventScroll: true });
   }
@@ -281,6 +354,7 @@ export class SpeechMicElement extends HTMLElement {
     const sheet = this.sheet;
     if (!sheet) return;
     this.sheet = undefined;
+    document.removeEventListener('focusin', sheet.trapFocus);
     const release = () => {
       sheet.overlay?.classList.remove('ion-disable-focus-trap');
       sheet.host.remove();

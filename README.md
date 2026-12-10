@@ -4,7 +4,7 @@ Speech-to-text for Capacitor (iOS + Android) with one shared formatter, so the o
 
 - Live partial results while the user speaks.
 - Spoken symbols: "question mark" → `?`, "comma" → `,`, "full stop" → `.`, "new line" → newline, "at sign" → `@`, and more.
-- Sentence capitalization and the pronoun "I", applied the same way on both platforms.
+- Your words are kept exactly as the engine heard them (no capitalization changes). Only spoken symbol words become symbols, the same way on both platforms: "shahid at the rate of gmail dot com" gives `shahid@gmail.com`.
 - Bundled mic button (`<speech-plus-mic>`) that opens a recording sheet: animated, live transcript, timer, tap to stop. No extra CSS or assets needed.
 - Capacitor 5 through 9.
 
@@ -73,13 +73,13 @@ Behavior:
 | `speechend` | `{ text, raw, final }` | Listening stopped by the user |
 | `speecherror` | `{ message }` | Permission denied, unavailable, background stop, or engine error |
 
-Styling: set CSS custom properties on the element, e.g. `speech-plus-mic { --speech-mic-color: #0f766e; --speech-mic-active: #ea580c; --speech-mic-size: 88px; }`. Respects `prefers-reduced-motion`.
+Styling: set CSS custom properties on the element, e.g. `speech-plus-mic { --speech-mic-color: #0f766e; --speech-mic-active: #0d9488; --speech-mic-size: 88px; }`. Respects `prefers-reduced-motion`.
 
 Formatting alone, without the plugin:
 
 ```ts
 import { formatSpeech } from 'capacitor-speech-plus';
-formatSpeech('hello comma how are you question mark'); // "Hello, how are you?"
+formatSpeech('hello comma how are you question mark'); // "hello, how are you?"
 ```
 
 ## Spoken commands
@@ -97,6 +97,20 @@ formatSpeech('hello comma how are you question mark'); // "Hello, how are you?"
 | at sign / hash sign / dollar sign / percent sign | `@` `#` `$` `%` |
 | ampersand / plus sign / equals sign / asterisk / underscore | `&` `+` `=` `*` `_` |
 | dash / hyphen / slash | `-` / `-` / `/` |
+
+## Privacy
+
+By default the OS speech engine may send audio to Apple (iOS) or Google (Android) servers. Pass `onDevice: true` to keep audio on the device:
+
+```ts
+await SpeechPlus.start({ language: 'en-US', onDevice: true });
+```
+
+- iOS: `start()` rejects if the language has no on-device model.
+- Android: sets `EXTRA_PREFER_OFFLINE`, which is a preference. If no offline model is installed, the engine may still use the network.
+- The mic component is server-allowed unless you add the `on-device` attribute: `<speech-plus-mic on-device>`. Your app's privacy policy should say which you use.
+
+Recording also stops on its own when the app goes to the background, or when a call or another app takes the microphone (iOS). An `error` event is emitted.
 
 ## Limits
 
