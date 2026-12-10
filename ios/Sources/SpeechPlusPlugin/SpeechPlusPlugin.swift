@@ -7,7 +7,7 @@ import AVFoundation
 @objc(SpeechPlusPlugin)
 public class SpeechPlusPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SpeechPlusPlugin"
-    public let jsName = "SpeechPlus"
+    public let jsName = "capacitor-voice-transcription"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "available", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),

@@ -1,7 +1,7 @@
 import { registerPlugin } from '@capacitor/core';
 import { formatSpeech } from './format';
 import { isValidLanguage } from './language';
-const Native = registerPlugin('SpeechPlus');
+const Native = registerPlugin('capacitor-voice-transcription');
 let formatEnabled = true;
 export const SpeechPlus = {
     available: () => Native.available(),

@@ -14,7 +14,7 @@ interface NativeSpeechPlus {
   removeAllListeners(): Promise<void>;
 }
 
-const Native = registerPlugin<NativeSpeechPlus>('SpeechPlus');
+const Native = registerPlugin<NativeSpeechPlus>('capacitor-voice-transcription');
 
 let formatEnabled = true;
 

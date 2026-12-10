@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 @CapacitorPlugin(
-    name = "SpeechPlus",
+    name = "capacitor-voice-transcription",
     permissions = {
         @Permission(strings = { Manifest.permission.RECORD_AUDIO }, alias = "microphone")
     }
