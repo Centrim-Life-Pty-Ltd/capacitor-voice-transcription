@@ -1,6 +1,6 @@
 {
   "name": "capacitor-speech-plus",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Capacitor speech recognition with shared formatting (spoken symbol words become symbols; your other words are left as spoken) and a bundled animated mic component. Same output on iOS and Android. Capacitor 5-9.",
   "main": "dist/cjs/index.js",
   "module": "dist/esm/index.js",
