@@ -43,6 +43,7 @@ exports.SHEET_CSS = `
 }
 .backdrop[data-state="closing"] { animation: speech-fade-out 0.25s ease-in both; }
 .sheet {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   max-width: 520px;
@@ -159,6 +160,22 @@ exports.SHEET_CSS = `
   overflow-wrap: anywhere;
 }
 .transcript:empty::before { content: "Speak now"; color: var(--speech-mic-muted, #6b7280); }
+/* Close (stop) button, top right of the sheet. */
+.close {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f3f7;
+  color: var(--speech-mic-text, #111c3a);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
 .hint { flex: none; margin: 0; font-size: 15px; color: #9ca3af; }
 
 @keyframes speech-fade-in { from { opacity: 0; } to { opacity: 1; } }

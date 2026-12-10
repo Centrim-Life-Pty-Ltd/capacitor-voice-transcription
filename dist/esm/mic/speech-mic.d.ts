@@ -14,7 +14,7 @@ declare const BaseElement: typeof HTMLElement;
 /**
  * <speech-plus-mic> — tap the mic to open a recording sheet over the screen.
  * The sheet shows an animated recording state, timer and live transcript.
- * Tapping the recording stops it and closes the sheet.
+ * Tapping the mic stops the recording and closes the sheet. The close button does the same but discards the text.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
  * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
@@ -41,6 +41,8 @@ export declare class SpeechMicElement extends BaseElement {
      * engine's final result arrives (or after 1 s, using the partial text).
      */
     stop(): Promise<void>;
+    /** Stops listening, closes the sheet and discards the transcript: hosts get an empty transcript and speechend. */
+    cancel(): Promise<void>;
     private isActive;
     private shouldFormat;
     private current;

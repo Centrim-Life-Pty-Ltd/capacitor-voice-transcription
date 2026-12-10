@@ -47,7 +47,7 @@ const BaseElement = (typeof HTMLElement === 'undefined' ? class {
 /**
  * <speech-plus-mic> — tap the mic to open a recording sheet over the screen.
  * The sheet shows an animated recording state, timer and live transcript.
- * Tapping the recording stops it and closes the sheet.
+ * Tapping the mic stops the recording and closes the sheet. The close button does the same but discards the text.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
  * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
@@ -155,6 +155,27 @@ class SpeechMicElement extends BaseElement {
             composed: true,
         }));
     }
+    /** Stops listening, closes the sheet and discards the transcript: hosts get an empty transcript and speechend. */
+    async cancel() {
+        if (!this.isActive())
+            return;
+        this.setState('stopping'); // late engine results are ignored from here on
+        this.stopTimer();
+        this.detachSheet(false);
+        this.finalSegments = [];
+        this.currentPartial = '';
+        const detail = { text: '', raw: '', final: true };
+        this.dispatchEvent(new CustomEvent('transcript', { detail, bubbles: true, composed: true }));
+        try {
+            await plugin_1.SpeechPlus.stop();
+        }
+        catch {
+            // Engine already stopped.
+        }
+        if (this.state === 'stopping')
+            this.setState('idle');
+        this.dispatchEvent(new CustomEvent('speechend', { detail, bubbles: true, composed: true }));
+    }
     isActive() {
         return this.state === 'starting' || this.state === 'listening';
     }
@@ -253,6 +274,7 @@ class SpeechMicElement extends BaseElement {
       <div class="backdrop" data-state="starting">
         <div class="sheet" role="dialog" aria-modal="true" aria-label="Voice recording">
           <span class="grab" aria-hidden="true"></span>
+          <button type="button" class="close" aria-label="Close and discard recording">&#x2715;</button>
           <p class="title" aria-live="polite">${TITLE.starting}</p>
           <div class="mic-wrap">
             <span class="ring"></span><span class="ring ring-2"></span>
@@ -261,7 +283,7 @@ class SpeechMicElement extends BaseElement {
           <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
           <p class="transcript" tabindex="0" aria-label="Transcript"></p>
-          <p class="hint">Tap to stop</p>
+          <p class="hint">Tap the mic to stop</p>
         </div>
       </div>`;
         applyCss(root, speech_mic_styles_1.SHEET_CSS);
@@ -269,6 +291,9 @@ class SpeechMicElement extends BaseElement {
         const rec = q('.rec');
         rec.addEventListener('click', () => {
             void this.stop();
+        });
+        q('.close').addEventListener('click', () => {
+            void this.cancel();
         });
         // The sheet lives on <body>, so it does not inherit the element's custom properties; copy them over.
         const cs = getComputedStyle(this);
