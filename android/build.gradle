@@ -14,8 +14,8 @@ android {
 
     defaultConfig {
         minSdk safeExtGet("minSdkVersion", 22)
-        versionCode 1
-        versionName "0.2.4"
+        versionCode 2
+        versionName "0.2.5"
     }
 
     buildTypes {
