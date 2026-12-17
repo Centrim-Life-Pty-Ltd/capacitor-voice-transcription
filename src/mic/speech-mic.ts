@@ -17,6 +17,32 @@ export interface SpeechErrorDetail {
   message: string;
 }
 
+/**
+ * Colours for the mic and recording sheet. Every key is optional; unset keys use the built-in default.
+ * Any CSS colour works (hex, rgb(), hsl(), named colours).
+ */
+export interface SpeechMicTheme {
+  /** Title text in the sheet, e.g. "Listening". */
+  header?: string;
+  /** Solid mic button in the sheet, its rings, and the inline mic icon. */
+  mic?: string;
+  /** Soft halo behind the sheet's mic button. */
+  micBg?: string;
+  /** Sound-wave bars. Defaults to the `mic` colour when only `mic` is set. */
+  wave?: string;
+  /** Timer pill background. */
+  recordBg?: string;
+  /** Blinking red recording dot in the timer pill. */
+  recordDot?: string;
+}
+
+export interface SpeechMicOptions {
+  /** Custom element tag name. Default: 'speech-plus-mic'. */
+  tagName?: string;
+  /** Global theme for every <speech-plus-mic> in the app. */
+  theme?: SpeechMicTheme;
+}
+
 interface ListenerHandle {
   remove: () => Promise<void>;
 }
@@ -48,15 +74,35 @@ const TITLE: Record<'starting' | 'listening', string> = {
   listening: 'Listening',
 };
 
+// Theme key -> CSS custom property used by the styles.
+const THEME_VARS: Record<keyof SpeechMicTheme, string> = {
+  header: '--speech-mic-header',
+  mic: '--speech-mic-button',
+  micBg: '--speech-mic-halo',
+  wave: '--speech-mic-wave',
+  recordBg: '--speech-mic-record-bg',
+  recordDot: '--speech-mic-record-dot',
+};
+
 const CSS_VARS = [
   '--speech-mic-active',
+  '--speech-mic-button',
   '--speech-mic-color',
+  '--speech-mic-header',
+  '--speech-mic-halo',
   '--speech-mic-inline-size',
   '--speech-mic-muted',
+  '--speech-mic-record-bg',
+  '--speech-mic-record-dot',
   '--speech-mic-size',
   '--speech-mic-surface',
   '--speech-mic-text',
+  '--speech-mic-wave',
 ];
+
+// App-wide theme set by defineSpeechMic({ theme }) or setSpeechMicTheme(). Page-level themes override it per key.
+let globalTheme: SpeechMicTheme = {};
+const liveMics = new Set<SpeechMicElement>();
 
 // Constructable stylesheets satisfy a strict CSP (no 'unsafe-inline' style-src); <style> is the fallback.
 function applyCss(root: ShadowRoot, css: string): void {
@@ -102,6 +148,8 @@ export class SpeechMicElement extends BaseElement {
   private tickId?: number;
   private startedAt = 0;
 
+  private pageTheme: SpeechMicTheme = {};
+
   constructor() {
     super();
     const root = this.attachShadow({ mode: 'open' });
@@ -112,14 +160,48 @@ export class SpeechMicElement extends BaseElement {
     this.button.addEventListener('click', () => {
       void this.start();
     });
+    // A theme set before the element was upgraded sits on the instance and would hide the accessor; move it.
+    if (Object.prototype.hasOwnProperty.call(this, 'theme')) {
+      const early = (this as unknown as { theme?: SpeechMicTheme }).theme;
+      delete (this as unknown as { theme?: SpeechMicTheme }).theme;
+      this.pageTheme = early ?? {};
+    }
+  }
+
+  /**
+   * Page-level colours for this element only. Keys set here override the app-wide theme;
+   * keys left out fall back to the app-wide theme, then to the built-in default.
+   */
+  get theme(): SpeechMicTheme {
+    return this.pageTheme;
+  }
+
+  set theme(value: SpeechMicTheme | undefined) {
+    this.pageTheme = { ...(value ?? {}) };
+    this.applyTheme();
+  }
+
+  connectedCallback(): void {
+    liveMics.add(this);
+    this.applyTheme();
   }
 
   disconnectedCallback(): void {
+    liveMics.delete(this);
     this.stopTimer();
     if (this.isActive()) void SpeechPlus.stop().catch(() => undefined);
     this.setState('idle');
     this.detachSheet(true);
     void this.removeHandles();
+  }
+
+  /** Writes the merged colours (page over app-wide over default) onto this element as custom properties. */
+  applyTheme(): void {
+    for (const key of Object.keys(THEME_VARS) as (keyof SpeechMicTheme)[]) {
+      const value = this.pageTheme[key] ?? globalTheme[key];
+      if (value) this.style.setProperty(THEME_VARS[key], value);
+      else this.style.removeProperty(THEME_VARS[key]);
+    }
   }
 
   /** Opens the recording sheet, requests permissions, then starts listening. */
@@ -405,8 +487,25 @@ export class SpeechMicElement extends BaseElement {
   }
 }
 
-/** Registers <speech-plus-mic>. Call once at app startup. Safe to call more than once. */
-export function defineSpeechMic(tagName = 'speech-plus-mic'): void {
+/**
+ * Sets the app-wide mic theme. Applies immediately to every <speech-plus-mic> on the page.
+ * Keys left out use the built-in default. Page-level `theme` on an element still wins for its own keys.
+ */
+export function setSpeechMicTheme(theme: SpeechMicTheme = {}): void {
+  globalTheme = { ...theme };
+  for (const mic of liveMics) mic.applyTheme();
+}
+
+/**
+ * Registers <speech-plus-mic>. Call once at app startup (safe to call more than once).
+ * Pass a string for a custom tag name, or an options object with an app-wide `theme`.
+ *
+ *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' } });
+ */
+export function defineSpeechMic(options?: string | SpeechMicOptions): void {
+  const opts: SpeechMicOptions = typeof options === 'string' ? { tagName: options } : options ?? {};
+  if (opts.theme) setSpeechMicTheme(opts.theme);
+  const tagName = opts.tagName ?? 'speech-plus-mic';
   if (typeof customElements === 'undefined' || customElements.get(tagName)) return;
   customElements.define(tagName, SpeechMicElement);
 }

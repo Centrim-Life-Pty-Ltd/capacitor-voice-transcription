@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.defineSpeechMic = exports.SpeechMicElement = exports.SpeechPlus = exports.formatSpeech = void 0;
+exports.setSpeechMicTheme = exports.defineSpeechMic = exports.SpeechMicElement = exports.SpeechPlus = exports.formatSpeech = void 0;
 __exportStar(require("./definitions"), exports);
 var format_1 = require("./format");
 Object.defineProperty(exports, "formatSpeech", { enumerable: true, get: function () { return format_1.formatSpeech; } });
@@ -23,3 +23,4 @@ Object.defineProperty(exports, "SpeechPlus", { enumerable: true, get: function (
 var speech_mic_1 = require("./mic/speech-mic");
 Object.defineProperty(exports, "SpeechMicElement", { enumerable: true, get: function () { return speech_mic_1.SpeechMicElement; } });
 Object.defineProperty(exports, "defineSpeechMic", { enumerable: true, get: function () { return speech_mic_1.defineSpeechMic; } });
+Object.defineProperty(exports, "setSpeechMicTheme", { enumerable: true, get: function () { return speech_mic_1.setSpeechMicTheme; } });

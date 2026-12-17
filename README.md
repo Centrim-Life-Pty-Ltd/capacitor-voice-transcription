@@ -75,6 +75,44 @@ Behavior:
 
 Styling: set CSS custom properties on the element, e.g. `speech-plus-mic { --speech-mic-color: #0f766e; --speech-mic-active: #0d9488; --speech-mic-size: 88px; }`. Respects `prefers-reduced-motion`.
 
+### Colour theme
+
+Set colours in one place for the whole app, or override them on a single page.
+
+```ts
+// app module / main.ts, once at startup: applies to every mic
+import { defineSpeechMic } from 'capacitor-speech-plus';
+defineSpeechMic({
+  theme: {
+    header: '#111c3a',
+    mic: '#0f766e',
+    micBg: '#ccfbf1',
+    wave: '#0f766e',
+    recordBg: '#f1f3f7',
+    recordDot: '#e5484d',
+  },
+});
+```
+
+```ts
+// one page only: this element overrides the app-wide keys it sets
+const mic = document.querySelector('speech-plus-mic');
+mic.theme = { mic: '#7c3aed', recordDot: '#f59e0b' };
+```
+
+In Angular, bind it as a property: `<speech-plus-mic [theme]="pageTheme">`.
+
+| Key | Colours | Default |
+|---|---|---|
+| `header` | Sheet title, e.g. "Listening" | `#111c3a` |
+| `mic` | Solid mic button, its rings, and the inline mic icon | `#0d6efd` (sheet), `#2563eb` (inline) |
+| `micBg` | Soft halo behind the sheet's mic button | `rgb(13 110 253 / 0.12)` |
+| `wave` | Sound-wave bars (follows `mic` when not set) | `#0d6efd` |
+| `recordBg` | Timer pill background | `#f1f3f7` |
+| `recordDot` | Blinking recording dot | `#e5484d` |
+
+Resolution order for each key: the element's `theme`, then the app-wide theme, then the default. Keys you leave out keep their default. To change the app-wide theme later, call `setSpeechMicTheme({ ... })`; mics already on the page update immediately.
+
 Formatting alone, without the plugin:
 
 ```ts

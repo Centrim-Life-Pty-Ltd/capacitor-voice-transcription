@@ -10,6 +10,30 @@ export interface SpeechTranscriptDetail {
 export interface SpeechErrorDetail {
     message: string;
 }
+/**
+ * Colours for the mic and recording sheet. Every key is optional; unset keys use the built-in default.
+ * Any CSS colour works (hex, rgb(), hsl(), named colours).
+ */
+export interface SpeechMicTheme {
+    /** Title text in the sheet, e.g. "Listening". */
+    header?: string;
+    /** Solid mic button in the sheet, its rings, and the inline mic icon. */
+    mic?: string;
+    /** Soft halo behind the sheet's mic button. */
+    micBg?: string;
+    /** Sound-wave bars. Defaults to the `mic` colour when only `mic` is set. */
+    wave?: string;
+    /** Timer pill background. */
+    recordBg?: string;
+    /** Blinking red recording dot in the timer pill. */
+    recordDot?: string;
+}
+export interface SpeechMicOptions {
+    /** Custom element tag name. Default: 'speech-plus-mic'. */
+    tagName?: string;
+    /** Global theme for every <speech-plus-mic> in the app. */
+    theme?: SpeechMicTheme;
+}
 declare const BaseElement: typeof HTMLElement;
 /**
  * <speech-plus-mic> — tap the mic to open a recording sheet over the screen.
@@ -32,8 +56,18 @@ export declare class SpeechMicElement extends BaseElement {
     private awaitingFinal?;
     private tickId?;
     private startedAt;
+    private pageTheme;
     constructor();
+    /**
+     * Page-level colours for this element only. Keys set here override the app-wide theme;
+     * keys left out fall back to the app-wide theme, then to the built-in default.
+     */
+    get theme(): SpeechMicTheme;
+    set theme(value: SpeechMicTheme | undefined);
+    connectedCallback(): void;
     disconnectedCallback(): void;
+    /** Writes the merged colours (page over app-wide over default) onto this element as custom properties. */
+    applyTheme(): void;
     /** Opens the recording sheet, requests permissions, then starts listening. */
     start(): Promise<void>;
     /**
@@ -57,6 +91,16 @@ export declare class SpeechMicElement extends BaseElement {
     private startTimer;
     private stopTimer;
 }
-/** Registers <speech-plus-mic>. Call once at app startup. Safe to call more than once. */
-export declare function defineSpeechMic(tagName?: string): void;
+/**
+ * Sets the app-wide mic theme. Applies immediately to every <speech-plus-mic> on the page.
+ * Keys left out use the built-in default. Page-level `theme` on an element still wins for its own keys.
+ */
+export declare function setSpeechMicTheme(theme?: SpeechMicTheme): void;
+/**
+ * Registers <speech-plus-mic>. Call once at app startup (safe to call more than once).
+ * Pass a string for a custom tag name, or an options object with an app-wide `theme`.
+ *
+ *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' } });
+ */
+export declare function defineSpeechMic(options?: string | SpeechMicOptions): void;
 export {};

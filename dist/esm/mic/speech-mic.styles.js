@@ -16,7 +16,7 @@ export const INLINE_CSS = `
   display: grid;
   place-items: center;
   background: none;
-  color: var(--speech-mic-color);
+  color: var(--speech-mic-button, var(--speech-mic-color));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -58,7 +58,7 @@ export const SHEET_CSS = `
 }
 .backdrop[data-state="closing"] .sheet { animation: speech-slide-down 0.25s ease-in both; }
 .grab { flex: none; width: 40px; height: 4px; border-radius: 2px; background: #d1d5db; }
-.title { flex: none; margin: 8px 0 0; font-size: 24px; font-weight: 700; }
+.title { flex: none; margin: 8px 0 0; font-size: 24px; font-weight: 700; color: var(--speech-mic-header, var(--speech-mic-text, #111c3a)); }
 
 /* Blue mic button with a soft light-blue halo. */
 .mic-wrap {
@@ -73,13 +73,13 @@ export const SHEET_CSS = `
   position: absolute;
   inset: -22%;
   border-radius: 50%;
-  background: rgb(13 110 253 / 0.12);
+  background: var(--speech-mic-halo, rgb(13 110 253 / 0.12));
 }
 .ring {
   position: absolute;
   inset: -22%;
   border-radius: 50%;
-  border: 2px solid var(--speech-mic-active, #0d6efd);
+  border: 2px solid var(--speech-mic-button, var(--speech-mic-active, #0d6efd));
   opacity: 0;
   pointer-events: none;
 }
@@ -94,7 +94,7 @@ export const SHEET_CSS = `
   padding: 0;
   display: grid;
   place-items: center;
-  background: var(--speech-mic-active, #0d6efd);
+  background: var(--speech-mic-button, var(--speech-mic-active, #0d6efd));
   color: #fff;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -114,7 +114,7 @@ export const SHEET_CSS = `
   width: 5px;
   height: 100%;
   border-radius: 3px;
-  background: var(--speech-mic-active, #0d6efd);
+  background: var(--speech-mic-wave, var(--speech-mic-button, var(--speech-mic-active, #0d6efd)));
   transform: scaleY(var(--h));
   opacity: var(--o);
 }
@@ -136,12 +136,12 @@ export const SHEET_CSS = `
   gap: 8px;
   padding: 8px 18px;
   border-radius: 999px;
-  background: #f1f3f7;
+  background: var(--speech-mic-record-bg, #f1f3f7);
   font-size: 18px;
   color: var(--speech-mic-text, #111c3a);
   font-variant-numeric: tabular-nums;
 }
-.dot { width: 10px; height: 10px; border-radius: 50%; background: #e5484d; opacity: 0; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--speech-mic-record-dot, #e5484d); opacity: 0; }
 .backdrop[data-state="listening"] .dot { opacity: 1; animation: speech-blink 1s steps(2, start) infinite; }
 
 .transcript {
