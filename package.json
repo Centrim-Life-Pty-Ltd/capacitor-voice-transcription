@@ -59,5 +59,8 @@
   "bugs": {
     "url": "https://github.com/Centrim-Life-Pty-Ltd/capacitor-voice-transcription/issues"
   },
-  "homepage": "https://github.com/Centrim-Life-Pty-Ltd/capacitor-voice-transcription#readme"
+  "homepage": "https://github.com/Centrim-Life-Pty-Ltd/capacitor-voice-transcription#readme",
+  "publishConfig": {
+    "access": "public"
+  }
 }
