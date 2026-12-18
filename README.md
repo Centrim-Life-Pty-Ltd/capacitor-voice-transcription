@@ -65,6 +65,7 @@ Behavior:
 |---|---|---|
 | `language` | device locale | BCP-47 locale, e.g. `en-US` |
 | `format` | on | `format="false"` returns raw engine text |
+| `show-text` | off | Show the live transcript text in the recording sheet. `show-text="false"` hides it |
 
 | Event | `detail` | When |
 |---|---|---|
@@ -74,6 +75,23 @@ Behavior:
 | `speecherror` | `{ message }` | Permission denied, unavailable, background stop, or engine error |
 
 Styling: set CSS custom properties on the element, e.g. `speech-plus-mic { --speech-mic-color: #0f766e; --speech-mic-active: #0d9488; --speech-mic-size: 88px; }`. Respects `prefers-reduced-motion`.
+
+### Live transcript text
+
+The recording sheet does not show the spoken text unless you turn it on. The `transcript` and `speechend` events carry the text either way.
+
+```ts
+// app-wide, once at startup
+defineSpeechMic({ showText: true });
+```
+
+```html
+<!-- one mic only: overrides the app-wide setting -->
+<speech-plus-mic show-text></speech-plus-mic>
+<speech-plus-mic show-text="false"></speech-plus-mic>
+```
+
+In Angular, bind it as a property: `<speech-plus-mic [showText]="true">`. Resolution order: the element's `showText` property, then its `show-text` attribute, then the app-wide `showText`, then hidden. A change applies the next time the sheet opens.
 
 ### Colour theme
 

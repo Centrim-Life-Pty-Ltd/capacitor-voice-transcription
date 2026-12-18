@@ -41,6 +41,11 @@ export interface SpeechMicOptions {
   tagName?: string;
   /** Global theme for every <speech-plus-mic> in the app. */
   theme?: SpeechMicTheme;
+  /**
+   * Show the live transcript text in the recording sheet. Default: false (hidden).
+   * Events still carry the text either way. An element's `showText` property or `show-text` attribute overrides this.
+   */
+  showText?: boolean;
 }
 
 interface ListenerHandle {
@@ -53,7 +58,8 @@ interface Sheet {
   title: HTMLParagraphElement;
   rec: HTMLButtonElement;
   timer: HTMLSpanElement;
-  transcript: HTMLParagraphElement;
+  /** Present only when the live text is shown (showText). */
+  transcript?: HTMLParagraphElement;
   /** Ionic modal the sheet opened over; its focus trap is suspended while the sheet is open. */
   overlay?: HTMLElement;
   /** Keeps keyboard focus inside the modal sheet. */
@@ -102,6 +108,8 @@ const CSS_VARS = [
 
 // App-wide theme set by defineSpeechMic({ theme }) or setSpeechMicTheme(). Page-level themes override it per key.
 let globalTheme: SpeechMicTheme = {};
+// App-wide default for showing the live text, set by defineSpeechMic({ showText }).
+let globalShowText = false;
 const liveMics = new Set<SpeechMicElement>();
 
 // Constructable stylesheets satisfy a strict CSP (no 'unsafe-inline' style-src); <style> is the fallback.
@@ -131,7 +139,8 @@ const BaseElement = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement
  * Tapping the mic stops the recording and closes the sheet. The close button does the same but discards the text.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
- * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
+ * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting),
+ * show-text (show the live transcript in the sheet; "false" to hide). Hidden by default.
  * Events (bubbling, composed): transcript, speechstart, speechend, speecherror.
  */
 export class SpeechMicElement extends BaseElement {
@@ -149,6 +158,7 @@ export class SpeechMicElement extends BaseElement {
   private startedAt = 0;
 
   private pageTheme: SpeechMicTheme = {};
+  private pageShowText?: boolean;
 
   constructor() {
     super();
@@ -166,6 +176,26 @@ export class SpeechMicElement extends BaseElement {
       delete (this as unknown as { theme?: SpeechMicTheme }).theme;
       this.pageTheme = early ?? {};
     }
+    if (Object.prototype.hasOwnProperty.call(this, 'showText')) {
+      const early = (this as unknown as { showText?: boolean }).showText;
+      delete (this as unknown as { showText?: boolean }).showText;
+      this.pageShowText = early;
+    }
+  }
+
+  /**
+   * Show the live transcript text in the recording sheet for this element. Overrides the `show-text`
+   * attribute and the app-wide `showText`. Set undefined to fall back to them. Applies the next time the sheet opens.
+   */
+  get showText(): boolean {
+    if (this.pageShowText !== undefined) return this.pageShowText;
+    const attr = this.getAttribute('show-text');
+    if (attr !== null) return attr !== 'false';
+    return globalShowText;
+  }
+
+  set showText(value: boolean | undefined) {
+    this.pageShowText = value === undefined || value === null ? undefined : Boolean(value);
   }
 
   /**
@@ -224,7 +254,7 @@ export class SpeechMicElement extends BaseElement {
       if (this.state !== 'starting') return;
       this.finalSegments = [];
       this.currentPartial = '';
-      if (this.sheet) this.sheet.transcript.textContent = '';
+      if (this.sheet?.transcript) this.sheet.transcript.textContent = '';
       // Fires before the engine starts, so hosts can snapshot their existing text before any result arrives.
       this.dispatchEvent(new CustomEvent('speechstart', { bubbles: true, composed: true }));
       await SpeechPlus.start({
@@ -351,7 +381,7 @@ export class SpeechMicElement extends BaseElement {
     if (final) this.awaitingFinal?.();
     const { text, raw: accumulated } = this.current();
     if (accumulated.length > MAX_RAW_CHARS && this.isActive()) void this.stop();
-    if (this.sheet) {
+    if (this.sheet?.transcript) {
       const t = this.sheet.transcript;
       t.textContent = text;
       t.scrollTop = t.scrollHeight; // keep the newest words in view
@@ -413,7 +443,7 @@ export class SpeechMicElement extends BaseElement {
           </div>
           <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
-          <p class="transcript" tabindex="0" aria-label="Transcript"></p>
+          ${this.showText ? '<p class="transcript" tabindex="0" aria-label="Transcript"></p>' : ''}
           <p class="hint">Tap the mic to stop</p>
         </div>
       </div>`;
@@ -447,7 +477,7 @@ export class SpeechMicElement extends BaseElement {
       title: q<HTMLParagraphElement>('.title'),
       rec,
       timer: q<HTMLSpanElement>('.timer'),
-      transcript: q<HTMLParagraphElement>('.transcript'),
+      transcript: root.querySelector<HTMLParagraphElement>('.transcript') ?? undefined,
       overlay,
       trapFocus,
     };
@@ -500,11 +530,12 @@ export function setSpeechMicTheme(theme: SpeechMicTheme = {}): void {
  * Registers <speech-plus-mic>. Call once at app startup (safe to call more than once).
  * Pass a string for a custom tag name, or an options object with an app-wide `theme`.
  *
- *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' } });
+ *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' }, showText: true });
  */
 export function defineSpeechMic(options?: string | SpeechMicOptions): void {
   const opts: SpeechMicOptions = typeof options === 'string' ? { tagName: options } : options ?? {};
   if (opts.theme) setSpeechMicTheme(opts.theme);
+  if (opts.showText !== undefined) globalShowText = Boolean(opts.showText);
   const tagName = opts.tagName ?? 'speech-plus-mic';
   if (typeof customElements === 'undefined' || customElements.get(tagName)) return;
   customElements.define(tagName, SpeechMicElement);

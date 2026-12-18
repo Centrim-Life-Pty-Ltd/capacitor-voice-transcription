@@ -33,6 +33,11 @@ export interface SpeechMicOptions {
     tagName?: string;
     /** Global theme for every <speech-plus-mic> in the app. */
     theme?: SpeechMicTheme;
+    /**
+     * Show the live transcript text in the recording sheet. Default: false (hidden).
+     * Events still carry the text either way. An element's `showText` property or `show-text` attribute overrides this.
+     */
+    showText?: boolean;
 }
 declare const BaseElement: typeof HTMLElement;
 /**
@@ -41,7 +46,8 @@ declare const BaseElement: typeof HTMLElement;
  * Tapping the mic stops the recording and closes the sheet. The close button does the same but discards the text.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
- * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
+ * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting),
+ * show-text (show the live transcript in the sheet; "false" to hide). Hidden by default.
  * Events (bubbling, composed): transcript, speechstart, speechend, speecherror.
  */
 export declare class SpeechMicElement extends BaseElement {
@@ -57,7 +63,14 @@ export declare class SpeechMicElement extends BaseElement {
     private tickId?;
     private startedAt;
     private pageTheme;
+    private pageShowText?;
     constructor();
+    /**
+     * Show the live transcript text in the recording sheet for this element. Overrides the `show-text`
+     * attribute and the app-wide `showText`. Set undefined to fall back to them. Applies the next time the sheet opens.
+     */
+    get showText(): boolean;
+    set showText(value: boolean | undefined);
     /**
      * Page-level colours for this element only. Keys set here override the app-wide theme;
      * keys left out fall back to the app-wide theme, then to the built-in default.
@@ -100,7 +113,7 @@ export declare function setSpeechMicTheme(theme?: SpeechMicTheme): void;
  * Registers <speech-plus-mic>. Call once at app startup (safe to call more than once).
  * Pass a string for a custom tag name, or an options object with an app-wide `theme`.
  *
- *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' } });
+ *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' }, showText: true });
  */
 export declare function defineSpeechMic(options?: string | SpeechMicOptions): void;
 export {};

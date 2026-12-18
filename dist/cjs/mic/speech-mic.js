@@ -43,6 +43,8 @@ const CSS_VARS = [
 ];
 // App-wide theme set by defineSpeechMic({ theme }) or setSpeechMicTheme(). Page-level themes override it per key.
 let globalTheme = {};
+// App-wide default for showing the live text, set by defineSpeechMic({ showText }).
+let globalShowText = false;
 const liveMics = new Set();
 // Constructable stylesheets satisfy a strict CSP (no 'unsafe-inline' style-src); <style> is the fallback.
 function applyCss(root, css) {
@@ -69,7 +71,8 @@ const BaseElement = (typeof HTMLElement === 'undefined' ? class {
  * Tapping the mic stops the recording and closes the sheet. The close button does the same but discards the text.
  * The screen stays on while recording. Screen off, app in background, or app closed stops recording.
  *
- * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting).
+ * Attributes: language (BCP-47, default device locale), on-device (keep audio on the device), format ("false" to disable formatting),
+ * show-text (show the live transcript in the sheet; "false" to hide). Hidden by default.
  * Events (bubbling, composed): transcript, speechstart, speechend, speecherror.
  */
 class SpeechMicElement extends BaseElement {
@@ -96,6 +99,26 @@ class SpeechMicElement extends BaseElement {
             delete this.theme;
             this.pageTheme = early ?? {};
         }
+        if (Object.prototype.hasOwnProperty.call(this, 'showText')) {
+            const early = this.showText;
+            delete this.showText;
+            this.pageShowText = early;
+        }
+    }
+    /**
+     * Show the live transcript text in the recording sheet for this element. Overrides the `show-text`
+     * attribute and the app-wide `showText`. Set undefined to fall back to them. Applies the next time the sheet opens.
+     */
+    get showText() {
+        if (this.pageShowText !== undefined)
+            return this.pageShowText;
+        const attr = this.getAttribute('show-text');
+        if (attr !== null)
+            return attr !== 'false';
+        return globalShowText;
+    }
+    set showText(value) {
+        this.pageShowText = value === undefined || value === null ? undefined : Boolean(value);
     }
     /**
      * Page-level colours for this element only. Keys set here override the app-wide theme;
@@ -154,7 +177,7 @@ class SpeechMicElement extends BaseElement {
                 return;
             this.finalSegments = [];
             this.currentPartial = '';
-            if (this.sheet)
+            if (this.sheet?.transcript)
                 this.sheet.transcript.textContent = '';
             // Fires before the engine starts, so hosts can snapshot their existing text before any result arrives.
             this.dispatchEvent(new CustomEvent('speechstart', { bubbles: true, composed: true }));
@@ -281,7 +304,7 @@ class SpeechMicElement extends BaseElement {
         const { text, raw: accumulated } = this.current();
         if (accumulated.length > MAX_RAW_CHARS && this.isActive())
             void this.stop();
-        if (this.sheet) {
+        if (this.sheet?.transcript) {
             const t = this.sheet.transcript;
             t.textContent = text;
             t.scrollTop = t.scrollHeight; // keep the newest words in view
@@ -334,7 +357,7 @@ class SpeechMicElement extends BaseElement {
           </div>
           <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
-          <p class="transcript" tabindex="0" aria-label="Transcript"></p>
+          ${this.showText ? '<p class="transcript" tabindex="0" aria-label="Transcript"></p>' : ''}
           <p class="hint">Tap the mic to stop</p>
         </div>
       </div>`;
@@ -370,7 +393,7 @@ class SpeechMicElement extends BaseElement {
             title: q('.title'),
             rec,
             timer: q('.timer'),
-            transcript: q('.transcript'),
+            transcript: root.querySelector('.transcript') ?? undefined,
             overlay,
             trapFocus,
         };
@@ -423,12 +446,14 @@ function setSpeechMicTheme(theme = {}) {
  * Registers <speech-plus-mic>. Call once at app startup (safe to call more than once).
  * Pass a string for a custom tag name, or an options object with an app-wide `theme`.
  *
- *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' } });
+ *   defineSpeechMic({ theme: { mic: '#0f766e', recordDot: '#f59e0b' }, showText: true });
  */
 function defineSpeechMic(options) {
     const opts = typeof options === 'string' ? { tagName: options } : options ?? {};
     if (opts.theme)
         setSpeechMicTheme(opts.theme);
+    if (opts.showText !== undefined)
+        globalShowText = Boolean(opts.showText);
     const tagName = opts.tagName ?? 'speech-plus-mic';
     if (typeof customElements === 'undefined' || customElements.get(tagName))
         return;
