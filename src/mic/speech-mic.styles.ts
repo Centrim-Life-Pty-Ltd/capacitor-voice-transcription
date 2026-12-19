@@ -68,7 +68,8 @@ export const SHEET_CSS = `
   position: relative;
   width: var(--speech-mic-size, 104px);
   height: var(--speech-mic-size, 104px);
-  margin: 22px 0 14px;
+  /* The pulsing ring reaches ~0.5x the mic size past its edge; keep the wave and title clear of it. */
+  margin: calc(var(--speech-mic-size, 104px) * 0.5) 0;
 }
 .mic-wrap::before {
   content: "";
@@ -175,6 +176,25 @@ export const SHEET_CSS = `
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.stop {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 160px;
+  justify-content: center;
+  padding: 14px 32px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--speech-mic-active, #0d6efd);
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.stop-icon { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
 .hint { flex: none; margin: 0; font-size: 15px; color: #9ca3af; }
 
 @keyframes speech-fade-in { from { opacity: 0; } to { opacity: 1; } }

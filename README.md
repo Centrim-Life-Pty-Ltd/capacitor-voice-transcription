@@ -55,7 +55,8 @@ Angular: add `CUSTOM_ELEMENTS_SCHEMA` to the component's `schemas`. Other framew
 
 Behavior:
 - Tap the mic: a recording sheet opens over the screen and listening starts.
-- Tap the recording in the sheet: listening stops and the sheet closes.
+- Tap **Stop recording** (or the mic) in the sheet: listening stops, the text is added and the sheet closes.
+- Tap the **✕**: listening stops, the sheet closes and the text is discarded.
 - The screen stays on while recording.
 - Screen off, home button, or app closed: recording stops automatically and `speecherror` fires.
 - `speechstart` fires before the engine starts. Snapshot the existing input there.

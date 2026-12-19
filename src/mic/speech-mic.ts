@@ -444,13 +444,17 @@ export class SpeechMicElement extends BaseElement {
           <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
           ${this.showText ? '<p class="transcript" tabindex="0" aria-label="Transcript"></p>' : ''}
-          <p class="hint">Tap the mic to stop</p>
+          <button type="button" class="stop"><span class="stop-icon" aria-hidden="true"></span>Stop recording</button>
+          <p class="hint">Tap ✕ to cancel</p>
         </div>
       </div>`;
     applyCss(root, SHEET_CSS);
     const q = <T extends Element>(sel: string) => root.querySelector(sel) as T;
     const rec = q<HTMLButtonElement>('.rec');
     rec.addEventListener('click', () => {
+      void this.stop();
+    });
+    q<HTMLButtonElement>('.stop').addEventListener('click', () => {
       void this.stop();
     });
     q<HTMLButtonElement>('.close').addEventListener('click', () => {
