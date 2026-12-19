@@ -182,8 +182,9 @@ export const SHEET_CSS = `
   align-items: center;
   gap: 10px;
   justify-content: center;
-  padding: 12px 24px;
-  border: 0;
+  padding: 12px 28px;
+  border: 1px solid rgb(229 72 77 / 0.45);
+  border-radius: 999px;
   background: none;
   color: #e5484d;
   font: inherit;
