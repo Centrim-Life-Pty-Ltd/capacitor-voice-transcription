@@ -179,20 +179,18 @@ export const SHEET_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-width: 160px;
   justify-content: center;
-  padding: 14px 32px;
+  padding: 12px 24px;
   border: 0;
-  border-radius: 999px;
-  background: var(--speech-mic-active, #0d6efd);
-  color: #fff;
+  background: none;
+  color: #e5484d;
   font: inherit;
   font-size: 18px;
   font-weight: 700;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.stop-icon { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
+.stop-icon { width: 14px; height: 14px; border-radius: 3px; background: currentColor; }
 
 @keyframes speech-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes speech-fade-out { from { opacity: 1; } to { opacity: 0; } }
