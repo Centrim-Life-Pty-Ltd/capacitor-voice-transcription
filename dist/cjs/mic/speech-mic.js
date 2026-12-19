@@ -355,7 +355,6 @@ class SpeechMicElement extends BaseElement {
             <span class="ring"></span><span class="ring ring-2"></span>
             <button type="button" class="rec" aria-label="Stop recording">${MIC_ICON}</button>
           </div>
-          <div class="wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
           ${this.showText ? '<p class="transcript" tabindex="0" aria-label="Transcript"></p>' : ''}
           <button type="button" class="stop"><span class="stop-icon" aria-hidden="true"></span>Stop recording</button>

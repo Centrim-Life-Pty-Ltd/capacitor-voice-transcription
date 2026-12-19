@@ -21,7 +21,7 @@ export interface SpeechMicTheme {
     mic?: string;
     /** Soft halo behind the sheet's mic button. */
     micBg?: string;
-    /** Sound-wave bars. Defaults to the `mic` colour when only `mic` is set. */
+    /** @deprecated The sound-wave bars were removed; this key no longer has any effect. */
     wave?: string;
     /** Timer pill background. */
     recordBg?: string;

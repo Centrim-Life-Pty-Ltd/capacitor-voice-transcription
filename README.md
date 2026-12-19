@@ -126,7 +126,7 @@ In Angular, bind it as a property: `<speech-plus-mic [theme]="pageTheme">`.
 | `header` | Sheet title, e.g. "Listening" | `#111c3a` |
 | `mic` | Solid mic button, its rings, and the inline mic icon | `#0d6efd` (sheet), `#2563eb` (inline) |
 | `micBg` | Soft halo behind the sheet's mic button | `rgb(13 110 253 / 0.12)` |
-| `wave` | Sound-wave bars (follows `mic` when not set) | `#0d6efd` |
+| `wave` | Deprecated: the sound-wave bars were removed; no effect | none |
 | `recordBg` | Timer pill background | `#f1f3f7` |
 | `recordDot` | Blinking recording dot | `#e5484d` |
 

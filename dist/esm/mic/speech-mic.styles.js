@@ -66,7 +66,7 @@ export const SHEET_CSS = `
   position: relative;
   width: var(--speech-mic-size, 104px);
   height: var(--speech-mic-size, 104px);
-  /* The pulsing ring reaches ~0.5x the mic size past its edge; keep the wave and title clear of it. */
+  /* The pulsing ring reaches ~0.5x the mic size past its edge; keep the timer and title clear of it. */
   margin: calc(var(--speech-mic-size, 104px) * 0.5) 0;
 }
 .mic-wrap::before {
@@ -108,26 +108,6 @@ export const SHEET_CSS = `
 .backdrop[data-state="listening"] .ring { animation: speech-ring 1.8s ease-out infinite; }
 .backdrop[data-state="closing"] .rec { animation: speech-pop-out 0.25s ease-in forwards; }
 .backdrop[data-state="closing"] .ring { display: none; } /* no ring border while the sheet closes */
-
-/* Nine bars: short at the edges, tall in the middle (--h = rest height, --o = opacity). */
-.wave { flex: none; display: flex; align-items: center; gap: 6px; height: 40px; }
-.wave span {
-  width: 5px;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--speech-mic-wave, var(--speech-mic-button, var(--speech-mic-active, #0d6efd)));
-  transform: scaleY(var(--h));
-  opacity: var(--o);
-}
-.wave span:nth-child(1), .wave span:nth-child(9) { --h: 0.2; --o: 0.35; }
-.wave span:nth-child(2), .wave span:nth-child(8) { --h: 0.45; --o: 0.5; }
-.wave span:nth-child(3), .wave span:nth-child(7) { --h: 0.3; --o: 0.8; }
-.wave span:nth-child(4), .wave span:nth-child(6) { --h: 0.7; --o: 1; }
-.wave span:nth-child(5) { --h: 1; --o: 1; }
-.backdrop[data-state="listening"] .wave span { animation: speech-bar 1s ease-in-out infinite; }
-.wave span:nth-child(2n) { animation-delay: 0.15s !important; }
-.wave span:nth-child(3n) { animation-delay: 0.3s !important; }
-.wave span:nth-child(5n) { animation-delay: 0.45s !important; }
 
 /* Timer pill with a red recording dot. */
 .meta {
@@ -208,7 +188,6 @@ export const SHEET_CSS = `
 @keyframes speech-pop { from { transform: scale(0.8); } to { transform: scale(1); } }
 @keyframes speech-pop-out { from { transform: scale(1); } to { transform: scale(0.9); } }
 @keyframes speech-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.93); } }
-@keyframes speech-bar { 0%, 100% { transform: scaleY(var(--h)); } 50% { transform: scaleY(calc(var(--h) * 0.45 + 0.1)); } }
 @keyframes speech-blink { to { opacity: 0.2; } }
 
 @media (prefers-reduced-motion: reduce) {
