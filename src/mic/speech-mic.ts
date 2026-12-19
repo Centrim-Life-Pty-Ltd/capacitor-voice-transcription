@@ -445,7 +445,6 @@ export class SpeechMicElement extends BaseElement {
           <div class="meta"><span class="dot" aria-hidden="true"></span><span class="timer">00:00</span></div>
           ${this.showText ? '<p class="transcript" tabindex="0" aria-label="Transcript"></p>' : ''}
           <button type="button" class="stop"><span class="stop-icon" aria-hidden="true"></span>Stop recording</button>
-          <p class="hint">Tap ✕ to cancel</p>
         </div>
       </div>`;
     applyCss(root, SHEET_CSS);

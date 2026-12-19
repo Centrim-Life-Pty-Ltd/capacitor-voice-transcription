@@ -193,7 +193,6 @@ export const SHEET_CSS = `
   -webkit-tap-highlight-color: transparent;
 }
 .stop-icon { width: 14px; height: 14px; border-radius: 3px; background: #fff; }
-.hint { flex: none; margin: 0; font-size: 15px; color: #9ca3af; }
 
 @keyframes speech-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes speech-fade-out { from { opacity: 1; } to { opacity: 0; } }
