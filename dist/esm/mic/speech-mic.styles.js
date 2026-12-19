@@ -186,7 +186,7 @@ export const SHEET_CSS = `
   color: #e5484d;
   font: inherit;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 400;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
